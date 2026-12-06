@@ -132,6 +132,38 @@ setup() {
   [[ $output == *"already exists"* ]]
 }
 
+# --- Wrapped identities ---
+
+wrap_identity() {
+  local inner
+  inner=$(age-keygen 2>/dev/null)
+  age -e -R "$PA_DIR/recipients" -o "$PA_DIR/identities.age" <<<"$inner"
+  age-keygen -y <<<"$inner" >"$PA_DIR/recipients"
+}
+
+@test "show decrypts with the identity wrapped in identities.age" {
+  wrap_identity
+  printf secret | "$PA" insert wrapped 2>/dev/null
+  run "$PA" show wrapped
+  [[ $status -eq 0 ]]
+  [[ $output == secret ]]
+}
+
+@test "outer identity alone can't read entries once wrapped" {
+  wrap_identity
+  printf secret | "$PA" insert wrapped 2>/dev/null
+  run age -d -i "$PA_DIR/identities" "$PA_DIR/passwords/wrapped.age"
+  [[ $status -ne 0 ]]
+}
+
+@test "show fails when identities.age can't be unwrapped" {
+  wrap_identity
+  printf secret | "$PA" insert wrapped 2>/dev/null
+  age-keygen 2>/dev/null >"$PA_DIR/identities"
+  run "$PA" show wrapped
+  [[ $status -ne 0 ]]
+}
+
 # --- List ---
 
 @test "list shows all entries sorted" {

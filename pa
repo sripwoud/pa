@@ -199,6 +199,12 @@ encrypt() {
 }
 
 decrypt() {
+  local wrapped="${PA_DIR}/identities.age"
+  if [[ -f ${wrapped} ]]; then
+    "${age}" --decrypt -i <("${age}" --decrypt -i "${identities_file}" "${wrapped}") "$@" ||
+      die "decryption failed"
+    return
+  fi
   "${age}" --decrypt -i "${identities_file}" "$@" ||
     die "decryption failed"
 }
