@@ -164,6 +164,34 @@ wrap_identity() {
   [[ $status -ne 0 ]]
 }
 
+require_pq_age() {
+  age-keygen -pq=false >/dev/null 2>&1 || skip "age without post-quantum keys"
+}
+
+@test "unwrapping a classic-wrapped identities.age prints no pq warning" {
+  require_pq_age
+  age-keygen -pq=false 2>/dev/null >"$PA_DIR/identities"
+  age-keygen -y "$PA_DIR/identities" >"$PA_DIR/recipients"
+  wrap_identity
+  printf secret | "$PA" insert wrapped 2>/dev/null
+  run --separate-stderr "$PA" show wrapped
+  [[ $status -eq 0 ]]
+  [[ $output == secret ]]
+  [[ $stderr != *pq-warning* ]]
+}
+
+@test "a classic entry still prints the pq warning when wrapped" {
+  require_pq_age
+  local inner
+  inner=$(age-keygen -pq=false 2>/dev/null)
+  age -e -R "$PA_DIR/recipients" -o "$PA_DIR/identities.age" <<<"$inner"
+  age-keygen -y <<<"$inner" >"$PA_DIR/recipients"
+  printf secret | "$PA" insert classic 2>/dev/null
+  run --separate-stderr "$PA" show classic
+  [[ $status -eq 0 ]]
+  [[ $stderr == *pq-warning* ]]
+}
+
 # --- List ---
 
 @test "list shows all entries sorted" {

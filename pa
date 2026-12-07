@@ -201,7 +201,8 @@ encrypt() {
 decrypt() {
   local wrapped="${PA_DIR}/identities.age" identity
   if [[ -f ${wrapped} ]]; then
-    identity=$("${age}" --decrypt -i "${identities_file}" "${wrapped}") ||
+    identity=$(AGE_PQC_WARNINGS=SILENCE_I_KNOW_ITS_NOT_SAFE \
+      "${age}" --decrypt -i "${identities_file}" "${wrapped}") ||
       die "couldn't decrypt ${wrapped}"
     "${age}" --decrypt -i <(printf '%s\n' "${identity}") "$@" ||
       die "decryption failed"
