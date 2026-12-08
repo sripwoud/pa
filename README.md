@@ -16,7 +16,7 @@
 - OTP shortcuts (`pa oi`, `pa oc`, `pa ou`, `pa ov`)
 - random password generation with clipboard support
 - QR code display via `qrencode`
-- YubiKey identity support via `age-plugin-yubikey`
+- YubiKey identity support via `age-plugin-yubikey`, decrypting with whichever listed key is plugged in
 - [`completions/pa.bash`](./completions/pa.bash) — bash completions
 - [`contrib/pa-dmenu`](./contrib/pa-dmenu) — dmenu integration
 - [`contrib/pa-pass`](./contrib/pa-pass) — migration from [pass](https://www.passwordstore.org/)

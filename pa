@@ -198,17 +198,31 @@ encrypt() {
     die "couldn't encrypt ${outfile}"
 }
 
+identities() {
+  local connected
+  if ! grep -q '^AGE-PLUGIN-YUBIKEY-' "${identities_file}" ||
+    ! command -v age-plugin-yubikey >/dev/null 2>&1 ||
+    ! connected=$(age-plugin-yubikey --identity 2>/dev/null |
+      grep -Fx -f "${identities_file}" | grep '^AGE-PLUGIN-YUBIKEY-'); then
+    cat "${identities_file}"
+    return
+  fi
+  grep -v '^AGE-PLUGIN-YUBIKEY-' "${identities_file}"
+  printf '%s\n' "${connected}"
+}
+
 decrypt() {
-  local wrapped="${PA_DIR}/identities.age" identity
+  local wrapped="${PA_DIR}/identities.age" identity ids
+  ids=$(identities) || die "couldn't read ${identities_file}"
   if [[ -f ${wrapped} ]]; then
     identity=$(AGE_PQC_WARNINGS=SILENCE_I_KNOW_ITS_NOT_SAFE \
-      "${age}" --decrypt -i "${identities_file}" "${wrapped}") ||
+      "${age}" --decrypt -i <(printf '%s\n' "${ids}") "${wrapped}") ||
       die "couldn't decrypt ${wrapped}"
     "${age}" --decrypt -i <(printf '%s\n' "${identity}") "$@" ||
       die "decryption failed"
     return
   fi
-  "${age}" --decrypt -i "${identities_file}" "$@" ||
+  "${age}" --decrypt -i <(printf '%s\n' "${ids}") "$@" ||
     die "decryption failed"
 }
 
