@@ -192,6 +192,55 @@ require_pq_age() {
   [[ $stderr == *pq-warning* ]]
 }
 
+# --- YubiKey identities ---
+
+stub_yubikeys() {
+  local bin="$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$bin"
+  printf '%s\n' "$@" >"$BATS_TEST_TMPDIR/connected"
+  cat >"$bin/age-plugin-yubikey" <<'EOF'
+#!/usr/bin/env bash
+cat "$BATS_TEST_TMPDIR/connected"
+EOF
+  cat >"$bin/age" <<'EOF'
+#!/usr/bin/env bash
+while (($#)); do
+  [[ $1 == -i ]] && cat "$2" >"$BATS_TEST_TMPDIR/used-identities"
+  shift
+done
+EOF
+  chmod +x "$bin/age" "$bin/age-plugin-yubikey"
+  PATH="$bin:$PATH"
+  printf '%s\n' AGE-PLUGIN-YUBIKEY-1AAA AGE-PLUGIN-YUBIKEY-1BBB >>"$PA_DIR/identities"
+  : >"$PA_DIR/passwords/entry.age"
+}
+
+@test "decrypt uses only the connected YubiKey identity" {
+  stub_yubikeys AGE-PLUGIN-YUBIKEY-1BBB
+  run "$PA" show entry
+  [[ $status -eq 0 ]]
+  run cat "$BATS_TEST_TMPDIR/used-identities"
+  [[ $output == *AGE-SECRET-KEY-* ]]
+  [[ $output == *AGE-PLUGIN-YUBIKEY-1BBB* ]]
+  [[ $output != *AGE-PLUGIN-YUBIKEY-1AAA* ]]
+}
+
+@test "decrypt ignores connected YubiKey identities not in the identities file" {
+  stub_yubikeys AGE-PLUGIN-YUBIKEY-1BBB AGE-PLUGIN-YUBIKEY-1CCC
+  run "$PA" show entry
+  run cat "$BATS_TEST_TMPDIR/used-identities"
+  [[ $output != *AGE-PLUGIN-YUBIKEY-1CCC* ]]
+}
+
+@test "decrypt uses every identity when no listed YubiKey is connected" {
+  stub_yubikeys
+  run "$PA" show entry
+  [[ $status -eq 0 ]]
+  run cat "$BATS_TEST_TMPDIR/used-identities"
+  [[ $output == *AGE-PLUGIN-YUBIKEY-1AAA* ]]
+  [[ $output == *AGE-PLUGIN-YUBIKEY-1BBB* ]]
+}
+
 # --- List ---
 
 @test "list shows all entries sorted" {
